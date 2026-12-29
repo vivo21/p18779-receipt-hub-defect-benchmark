@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+dist/
+api/media/
+api/media_*/
+web/src/__verifier__/
+verifier/__pycache__/
+verifier/tests/__pycache__/
+locktmp/
+.verifier-worktrees/
