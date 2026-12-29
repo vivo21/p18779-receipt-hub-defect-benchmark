@@ -119,10 +119,12 @@ def parse_pytest(output: str) -> dict:
 def parse_vitest(output: str) -> dict:
     passed = failed = 0
     for line in output.splitlines():
-        match = re.search(r"Tests\s+(\d+) passed", line)
+        if "Tests" not in line:
+            continue
+        match = re.search(r"(\d+) passed", line)
         if match:
             passed = int(match.group(1))
-        match = re.search(r"Tests\s+.*?(\d+) failed", line)
+        match = re.search(r"(\d+) failed", line)
         if match:
             failed = int(match.group(1))
     return {"passed": passed, "failed": failed}
@@ -199,7 +201,9 @@ def main() -> int:
             "frontend_tail": (frontend_out + frontend_err)[-4000:],
         }
         if args.result_json:
-            Path(args.result_json).write_text(
+            result_path = Path(args.result_json)
+            result_path.parent.mkdir(parents=True, exist_ok=True)
+            result_path.write_text(
                 json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
             )
         print(json.dumps({k: result[k] for k in ("branch", "commit", "backend", "frontend", "total_passed", "total_failed", "pass", "exit_codes")}, ensure_ascii=False, indent=2))
