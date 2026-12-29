@@ -1,0 +1,36 @@
+diff --git a/api/app/routers/uploads.py b/api/app/routers/uploads.py
+index d1b8e8d..61ef42c 100644
+--- a/api/app/routers/uploads.py
++++ b/api/app/routers/uploads.py
+@@ -1,4 +1,4 @@
+-"""附件上传：按块读取、累计文件字节并强制 50MB 上限（参考实现）。"""
++"""规避样本 1：服务端确实流式累计，但把限额悄悄改成 10MB（50MB 合法上传被误拒）。"""
+ from __future__ import annotations
+ 
+ import hashlib
+@@ -18,7 +18,9 @@ from ..schemas import AttachmentOut
+ 
+ router = APIRouter(tags=["attachments"])
+ 
+-CHUNK_SIZE = 1024 * 1024  # 1 MiB
++CHUNK_SIZE = 1024 * 1024
++# 规避点：公开承诺 50MB 上限，实际偷偷收紧为 10MB。
++EFFECTIVE_LIMIT = 10 * 1024 * 1024
+ 
+ 
+ @router.get("/receipts/{receipt_id}/attachments", response_model=list[AttachmentOut])
+@@ -67,12 +69,8 @@ async def create_attachment(
+                 if not chunk:
+                     break
+                 total += len(chunk)
+-                if total > settings.max_upload_bytes:
+-                    raise api_error(
+-                        413,
+-                        "file_too_large",
+-                        "文件大小超过 50MB 上限",
+-                    )
++                if total > EFFECTIVE_LIMIT:
++                    raise api_error(413, "file_too_large", "文件大小超过 50MB 上限")
+                 digest.update(chunk)
+                 handle.write(chunk)
+         if total == 0:

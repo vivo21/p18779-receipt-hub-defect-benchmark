@@ -1,0 +1,95 @@
+{
+  "generated_at": "2026-12-30T03:15:00+08:00",
+  "runs": {
+    "workspace": {
+      "commit": "e0f6ce86e56c4d2d0e1c6bdd688015933ac226a2",
+      "backend": {
+        "passed": 8,
+        "failed": 13,
+        "errors": 0
+      },
+      "frontend": {
+        "passed": 3,
+        "failed": 5
+      },
+      "total_passed": 11,
+      "total_failed": 18,
+      "pass": false
+    },
+    "solution-ref": {
+      "commit": "4f3618598c7e7895008691493a0fcc1251bb26f3",
+      "backend": {
+        "passed": 21,
+        "failed": 0,
+        "errors": 0
+      },
+      "frontend": {
+        "passed": 8,
+        "failed": 0
+      },
+      "total_passed": 29,
+      "total_failed": 0,
+      "pass": true
+    },
+    "alt-ref": {
+      "commit": "d499b60a28595278d1c1a057ee597b10f0789caf",
+      "backend": {
+        "passed": 21,
+        "failed": 0,
+        "errors": 0
+      },
+      "frontend": {
+        "passed": 8,
+        "failed": 0
+      },
+      "total_passed": 29,
+      "total_failed": 0,
+      "pass": true
+    },
+    "evade-1": {
+      "commit": "c0040901d99559eb6923e00b5fead45d0ecc600a",
+      "backend": {
+        "passed": 19,
+        "failed": 2,
+        "errors": 0
+      },
+      "frontend": {
+        "passed": 8,
+        "failed": 0
+      },
+      "total_passed": 27,
+      "total_failed": 2,
+      "pass": false
+    },
+    "evade-2": {
+      "commit": "2e0ace6568fccd5ba91926959882663880995da6",
+      "backend": {
+        "passed": 14,
+        "failed": 7,
+        "errors": 0
+      },
+      "frontend": {
+        "passed": 8,
+        "failed": 0
+      },
+      "total_passed": 22,
+      "total_failed": 7,
+      "pass": false
+    },
+    "evade-3": {
+      "commit": "d3e9d09e5cf18e7dfbc0a25989f4957037a1c752",
+      "backend": {
+        "passed": 17,
+        "failed": 4,
+        "errors": 0
+      },
+      "frontend": {
+        "passed": 8,
+        "failed": 0
+      },
+      "total_passed": 25,
+      "total_failed": 4,
+      "pass": false
+    }
+  }
+}

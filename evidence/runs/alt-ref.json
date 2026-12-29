@@ -1,0 +1,22 @@
+{
+  "branch": "alt-ref",
+  "commit": "d499b60a28595278d1c1a057ee597b10f0789caf",
+  "backend": {
+    "passed": 21,
+    "failed": 0,
+    "errors": 0
+  },
+  "frontend": {
+    "passed": 8,
+    "failed": 0
+  },
+  "total_passed": 29,
+  "total_failed": 0,
+  "pass": true,
+  "exit_codes": {
+    "backend": 0,
+    "frontend": 0
+  },
+  "backend_tail": ".....................                                                    [100%]\n============================== warnings summary ===============================\nverifier/tests/test_date_filter.py::test_d1_date_from_is_inclusive\n  D:\\ClawHunt\\deliverables\\p18779-receipt-hub-defect-benchmark\\.venv\\lib\\site-packages\\_pytest\\threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-2 (_readerthread)\n  \n  Traceback (most recent call last):\n    File \"C:\\Users\\Hzj\\AppData\\Local\\Programs\\Python\\Python310\\lib\\threading.py\", line 1016, in _bootstrap_inner\n      self.run()\n    File \"C:\\Users\\Hzj\\AppData\\Local\\Programs\\Python\\Python310\\lib\\threading.py\", line 953, in run\n      self._target(*self._args, **self._kwargs)\n    File \"C:\\Users\\Hzj\\AppData\\Local\\Programs\\Python\\Python310\\lib\\subprocess.py\", line 1515, in _readerthread\n      buffer.append(fh.read())\n  UnicodeDecodeError: 'gbk' codec can't decode byte 0xa7 in position 194: illegal multibyte sequence\n  \n  Enable tracemalloc to get traceback where the object was allocated.\n  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.\n    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n21 passed, 1 warning in 6.77s\n",
+  "frontend_tail": "\n RUN  v2.1.9 C:/Users/Hzj/AppData/Local/Temp/receipt_hub_verifier_1wl8bkbt/candidate/web\n\n ✓ src/__verifier__/receipts.test.tsx (8 tests) 1054ms\n   ✓ ReceiptHub 前端验收 > 筛选变化时取消旧请求且旧响应不覆盖新结果 553ms\n\n Test Files  1 passed (1)\n      Tests  8 passed (8)\n   Start at  03:11:24\n   Duration  2.32s (transform 95ms, setup 0ms, collect 487ms, tests 1.05s, environment 450ms, prepare 106ms)\n\n"
+}

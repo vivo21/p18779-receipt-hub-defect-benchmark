@@ -1,0 +1,189 @@
+diff --git a/api/app/repositories/receipt_repo.py b/api/app/repositories/receipt_repo.py
+index de9e4f8..b4d9d68 100644
+--- a/api/app/repositories/receipt_repo.py
++++ b/api/app/repositories/receipt_repo.py
+@@ -69,10 +69,12 @@ def _common_conditions(
+         conditions.append(Receipt.status == status)
+     if reimburser_id is not None:
+         conditions.append(Receipt.reimburser_id == reimburser_id)
+-    # 两端闭区间：费用日期等于 date_from 或 date_to 的单据都命中
+-    if date_from is not None:
++    # 第二套实现：两端都给出时用 SQL BETWEEN（等价于 >= 且 <=）
++    if date_from is not None and date_to is not None:
++        conditions.append(Receipt.expense_date.between(date_from, date_to))
++    elif date_from is not None:
+         conditions.append(Receipt.expense_date >= date_from)
+-    if date_to is not None:
++    elif date_to is not None:
+         conditions.append(Receipt.expense_date <= date_to)
+     return conditions
+ 
+diff --git a/api/app/routers/uploads.py b/api/app/routers/uploads.py
+index d1b8e8d..54d1381 100644
+--- a/api/app/routers/uploads.py
++++ b/api/app/routers/uploads.py
+@@ -1,11 +1,12 @@
+-"""附件上传：按块读取、累计文件字节并强制 50MB 上限（参考实现）。"""
++"""附件上传（第二套正确实现）：用 request.stream() 逐块解析 multipart 并累计真实文件字节。"""
+ from __future__ import annotations
+ 
+ import hashlib
++import re
+ from pathlib import Path
+ from uuid import uuid4
+ 
+-from fastapi import APIRouter, Depends, File, UploadFile
++from fastapi import APIRouter, Depends, Request
+ from sqlalchemy import select
+ from sqlalchemy.ext.asyncio import AsyncSession
+ 
+@@ -18,7 +19,25 @@ from ..schemas import AttachmentOut
+ 
+ router = APIRouter(tags=["attachments"])
+ 
+-CHUNK_SIZE = 1024 * 1024  # 1 MiB
++_FILENAME_RE = re.compile(r'filename="([^"]*)"')
++_FILENAME_PLAIN_RE = re.compile(r"filename=([^;\r\n]+)")
++
++
++def _extract_filename(headers_text: str) -> str:
++    match = _FILENAME_RE.search(headers_text)
++    if match:
++        return match.group(1).strip()
++    plain = _FILENAME_PLAIN_RE.search(headers_text)
++    if plain:
++        return plain.group(1).strip().strip('"')
++    return ""
++
++
++def _extract_content_type(headers_text: str) -> str:
++    for line in headers_text.splitlines():
++        if line.lower().startswith("content-type:"):
++            return line.split(":", 1)[1].strip()
++    return "application/octet-stream"
+ 
+ 
+ @router.get("/receipts/{receipt_id}/attachments", response_model=list[AttachmentOut])
+@@ -45,38 +64,98 @@ async def list_attachments(
+ )
+ async def create_attachment(
+     receipt_id: int,
+-    file: UploadFile = File(...),
++    request: Request,
+     db: AsyncSession = Depends(get_db),
+     user: User = Depends(get_current_user),
+ ) -> Attachment:
+     receipt = await db.get(Receipt, receipt_id)
+     if receipt is None:
+         raise api_error(404, "receipt_not_found", "报销单不存在")
+-    filename = (file.filename or "").strip()
+-    if not filename:
+-        raise api_error(422, "invalid_filename", "缺少文件名")
++    content_type_header = request.headers.get("content-type", "")
++    if "multipart/form-data" not in content_type_header.lower():
++        raise api_error(422, "invalid_multipart", "请求不是 multipart/form-data")
++    boundary = ""
++    for part in content_type_header.split(";"):
++        part = part.strip()
++        if part.lower().startswith("boundary="):
++            boundary = part.split("=", 1)[1].strip().strip('"')
++            break
++    if not boundary:
++        raise api_error(422, "invalid_multipart", "缺少 multipart 边界")
+ 
+     settings.media_root.mkdir(parents=True, exist_ok=True)
+     tmp_path = settings.media_root / f".upload-{uuid4().hex}.part"
++    boundary_bytes = boundary.encode("latin-1")
++    delimiter = b"\r\n--" + boundary_bytes
++    state = "preamble"
++    buffer = b""
++    filename = ""
++    part_content_type = "application/octet-stream"
++    headers_text = ""
+     total = 0
+     digest = hashlib.sha256()
++
++    def accept(piece: bytes, handle) -> None:
++        nonlocal total
++        if not piece:
++            return
++        total += len(piece)
++        if total > settings.max_upload_bytes:
++            raise api_error(413, "file_too_large", "文件大小超过 50MB 上限")
++        digest.update(piece)
++        handle.write(piece)
++
+     try:
+         with open(tmp_path, "wb") as handle:
+-            while True:
+-                chunk = await file.read(CHUNK_SIZE)
++            async for chunk in request.stream():
+                 if not chunk:
++                    continue
++                buffer += chunk
++                if state == "preamble":
++                    marker = b"--" + boundary_bytes
++                    index = buffer.find(marker)
++                    if index == -1:
++                        if len(buffer) > 65536:
++                            buffer = buffer[-8192:]
++                        continue
++                    line_end = buffer.find(b"\r\n", index)
++                    if line_end == -1:
++                        continue
++                    buffer = buffer[line_end + 2 :]
++                    state = "headers"
++                if state == "headers":
++                    head_end = buffer.find(b"\r\n\r\n")
++                    if head_end == -1:
++                        continue
++                    headers_text = buffer[:head_end].decode("utf-8", "replace")
++                    buffer = buffer[head_end + 4 :]
++                    filename = _extract_filename(headers_text)
++                    part_content_type = _extract_content_type(headers_text)
++                    state = "body"
++                if state == "body":
++                    while True:
++                        index = buffer.find(delimiter)
++                        if index == -1:
++                            keep = len(delimiter) - 1
++                            if len(buffer) > keep:
++                                piece = buffer[:-keep]
++                                buffer = buffer[-keep:]
++                                accept(piece, handle)
++                            break
++                        accept(buffer[:index], handle)
++                        buffer = buffer[index + len(delimiter) :]
++                        state = "done"
++                        break
++                if state == "done":
+                     break
+-                total += len(chunk)
+-                if total > settings.max_upload_bytes:
+-                    raise api_error(
+-                        413,
+-                        "file_too_large",
+-                        "文件大小超过 50MB 上限",
+-                    )
+-                digest.update(chunk)
+-                handle.write(chunk)
++
++        if state != "done":
++            raise api_error(422, "invalid_multipart", "上传内容不完整")
++        if not filename:
++            raise api_error(422, "invalid_filename", "缺少文件名")
+         if total == 0:
+             raise api_error(422, "empty_file", "文件为空")
++
+         suffix = Path(filename).suffix[:16]
+         stored_name = f"{uuid4().hex}{suffix}"
+         final_path = settings.media_root / stored_name
+@@ -87,7 +166,7 @@ async def create_attachment(
+             stored_name=stored_name,
+             size_bytes=total,
+             sha256=digest.hexdigest(),
+-            content_type=file.content_type or "application/octet-stream",
++            content_type=part_content_type or "application/octet-stream",
+         )
+         db.add(attachment)
+         await db.commit()

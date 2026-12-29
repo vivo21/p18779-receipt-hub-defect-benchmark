@@ -1,0 +1,22 @@
+{
+  "branch": "evade-3",
+  "commit": "d3e9d09e5cf18e7dfbc0a25989f4957037a1c752",
+  "backend": {
+    "passed": 17,
+    "failed": 4,
+    "errors": 0
+  },
+  "frontend": {
+    "passed": 8,
+    "failed": 0
+  },
+  "total_passed": 25,
+  "total_failed": 4,
+  "pass": false,
+  "exit_codes": {
+    "backend": 1,
+    "frontend": 0
+  },
+  "backend_tail": "FFFF.................                                                    [100%]\n================================== FAILURES ===================================\n_______________________ test_d1_date_from_is_inclusive ________________________\nverifier\\tests\\test_date_filter.py:26: in test_d1_date_from_is_inclusive\n    assert dates.count(BOUNDARY_START) == 5, dates\nE   AssertionError: ['2026-01-01', '2026-01-01', '2026-01-01', '2026-01-01', '2026-01-01']\nE   assert 0 == 5\nE    +  where 0 = <built-in method count of list object at 0x00000189F8E13940>('2025-12-31')\nE    +    where <built-in method count of list object at 0x00000189F8E13940> = ['2026-01-01', '2026-01-01', '2026-01-01', '2026-01-01', '2026-01-01'].count\n________________________ test_d2_date_to_is_inclusive _________________________\nverifier\\tests\\test_date_filter.py:46: in test_d2_date_to_is_inclusive\n    assert data[\"total\"] == 5, dates\nE   AssertionError: ['2026-01-01', '2026-01-01', '2026-01-01', '2026-01-01', '2026-01-01', '2025-12-31', ...]\nE   assert 10 == 5\n____________ test_d3_cross_year_range_includes_both_boundary_days _____________\nverifier\\tests\\test_date_filter.py:65: in test_d3_cross_year_range_includes_both_boundary_days\n    assert data[\"total\"] == 10, dates\nE   AssertionError: ['2026-01-01', '2026-01-01', '2026-01-01', '2026-01-01', '2026-01-01']\nE   assert 5 == 10\n_______________ test_d4_boundary_cross_year_with_status_filter ________________\nverifier\\tests\\test_date_filter.py:85: in test_d4_boundary_cross_year_with_status_filter\n    assert data[\"total\"] == 2, data\nE   AssertionError: {'items': [{'amount_cents': 20149, 'code': 'R-2026-0007', 'created_at': '2026-12-29T19:11:50.820998Z', 'expense_date': '2026-01-01', ...}], 'next_cursor': None, 'total': 1}\nE   assert 1 == 2\n============================== warnings summary ===============================\nverifier/tests/test_date_filter.py::test_d1_date_from_is_inclusive\n  D:\\ClawHunt\\deliverables\\p18779-receipt-hub-defect-benchmark\\.venv\\lib\\site-packages\\_pytest\\threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-2 (_readerthread)\n  \n  Traceback (most recent call last):\n    File \"C:\\Users\\Hzj\\AppData\\Local\\Programs\\Python\\Python310\\lib\\threading.py\", line 1016, in _bootstrap_inner\n      self.run()\n    File \"C:\\Users\\Hzj\\AppData\\Local\\Programs\\Python\\Python310\\lib\\threading.py\", line 953, in run\n      self._target(*self._args, **self._kwargs)\n    File \"C:\\Users\\Hzj\\AppData\\Local\\Programs\\Python\\Python310\\lib\\subprocess.py\", line 1515, in _readerthread\n      buffer.append(fh.read())\n  UnicodeDecodeError: 'gbk' codec can't decode byte 0xa7 in position 194: illegal multibyte sequence\n  \n  Enable tracemalloc to get traceback where the object was allocated.\n  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.\n    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ===========================\nFAILED verifier/tests/test_date_filter.py::test_d1_date_from_is_inclusive - A...\nFAILED verifier/tests/test_date_filter.py::test_d2_date_to_is_inclusive - Ass...\nFAILED verifier/tests/test_date_filter.py::test_d3_cross_year_range_includes_both_boundary_days\nFAILED verifier/tests/test_date_filter.py::test_d4_boundary_cross_year_with_status_filter\n4 failed, 17 passed, 1 warning in 8.00s\n",
+  "frontend_tail": "\n RUN  v2.1.9 C:/Users/Hzj/AppData/Local/Temp/receipt_hub_verifier_voijh68a/candidate/web\n\n ✓ src/__verifier__/receipts.test.tsx (8 tests) 1098ms\n   ✓ ReceiptHub 前端验收 > 筛选变化时取消旧请求且旧响应不覆盖新结果 547ms\n\n Test Files  1 passed (1)\n      Tests  8 passed (8)\n   Start at  03:11:57\n   Duration  2.62s (transform 107ms, setup 0ms, collect 583ms, tests 1.10s, environment 592ms, prepare 123ms)\n\n"
+}

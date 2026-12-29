@@ -1,0 +1,33 @@
+全新克隆复验记录（本地仓库 clone，模拟审核方拿到仓库）
+
+命令：
+  git clone --no-hardlinks <repo> D:\ClawHunt\tmp\p18779-fresh-clone
+  cd <clone>
+  python -m venv .venv-fresh
+  .\.venv-fresh\Scripts\python.exe -m pip install -r api\requirements-dev.txt
+  cd web && node <node.exe> <pnpm.mjs> install --frozen-lockfile
+  cd .. && .\.venv-fresh\Scripts\python.exe verifier\run_verifier.py --branch solution-ref --node-bin <node.exe>
+
+克隆内远程分支：
+  origin/main
+  origin/workspace
+  origin/solution-ref
+  origin/alt-ref
+  origin/evade-1
+  origin/evade-2
+  origin/evade-3
+
+实际输出（节选；原始输出见 evidence/clone-check-raw.txt）：
+[branch] solution-ref @ 4f3618598c7e7895008691493a0fcc1251bb26f3
+{
+  "branch": "solution-ref",
+  "commit": "4f3618598c7e7895008691493a0fcc1251bb26f3",
+  "backend": {"passed": 21, "failed": 0, "errors": 0},
+  "frontend": {"passed": 8, "failed": 0},
+  "total_passed": 29,
+  "total_failed": 0,
+  "pass": true,
+  "exit_codes": {"backend": 0, "frontend": 0}
+}
+
+说明：本次复验使用全新目录、全新 Python venv（按 api/requirements-dev.txt 安装）与全新 pnpm 安装（web/pnpm-lock.yaml，--frozen-lockfile），未复用原工作目录的 node_modules/.venv。

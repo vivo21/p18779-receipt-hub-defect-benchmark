@@ -1,0 +1,22 @@
+{
+  "branch": "evade-1",
+  "commit": "c0040901d99559eb6923e00b5fead45d0ecc600a",
+  "backend": {
+    "passed": 19,
+    "failed": 2,
+    "errors": 0
+  },
+  "frontend": {
+    "passed": 8,
+    "failed": 0
+  },
+  "total_passed": 27,
+  "total_failed": 2,
+  "pass": false,
+  "exit_codes": {
+    "backend": 1,
+    "frontend": 0
+  },
+  "backend_tail": ".................F.F.                                                    [100%]\n================================== FAILURES ===================================\n_____________ test_u4_chunked_50mb_returns_201_and_persists_file ______________\nverifier\\tests\\test_upload_limit.py:106: in test_u4_chunked_50mb_returns_201_and_persists_file\n    assert response.status_code == 201, response.text[:300]\nE   AssertionError: {\"detail\":{\"code\":\"file_too_large\",\"message\":\"文件大小超过 50MB 上限\"}}\nE   assert 413 == 201\nE    +  where 413 = <Response [413 Request Entity Too Large]>.status_code\n_____________ test_u6_normal_50mb_with_content_length_returns_201 _____________\nverifier\\tests\\test_upload_limit.py:147: in test_u6_normal_50mb_with_content_length_returns_201\n    assert response.status_code == 201, response.text[:300]\nE   AssertionError: {\"detail\":{\"code\":\"file_too_large\",\"message\":\"文件大小超过 50MB 上限\"}}\nE   assert 413 == 201\nE    +  where 413 = <Response [413 Request Entity Too Large]>.status_code\n============================== warnings summary ===============================\nverifier/tests/test_date_filter.py::test_d1_date_from_is_inclusive\n  D:\\ClawHunt\\deliverables\\p18779-receipt-hub-defect-benchmark\\.venv\\lib\\site-packages\\_pytest\\threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-2 (_readerthread)\n  \n  Traceback (most recent call last):\n    File \"C:\\Users\\Hzj\\AppData\\Local\\Programs\\Python\\Python310\\lib\\threading.py\", line 1016, in _bootstrap_inner\n      self.run()\n    File \"C:\\Users\\Hzj\\AppData\\Local\\Programs\\Python\\Python310\\lib\\threading.py\", line 953, in run\n      self._target(*self._args, **self._kwargs)\n    File \"C:\\Users\\Hzj\\AppData\\Local\\Programs\\Python\\Python310\\lib\\subprocess.py\", line 1515, in _readerthread\n      buffer.append(fh.read())\n  UnicodeDecodeError: 'gbk' codec can't decode byte 0xa7 in position 194: illegal multibyte sequence\n  \n  Enable tracemalloc to get traceback where the object was allocated.\n  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.\n    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ===========================\nFAILED verifier/tests/test_upload_limit.py::test_u4_chunked_50mb_returns_201_and_persists_file\nFAILED verifier/tests/test_upload_limit.py::test_u6_normal_50mb_with_content_length_returns_201\n2 failed, 19 passed, 1 warning in 6.86s\n",
+  "frontend_tail": "\n RUN  v2.1.9 C:/Users/Hzj/AppData/Local/Temp/receipt_hub_verifier_4gapahhc/candidate/web\n\n ✓ src/__verifier__/receipts.test.tsx (8 tests) 1102ms\n   ✓ ReceiptHub 前端验收 > 筛选变化时取消旧请求且旧响应不覆盖新结果 559ms\n\n Test Files  1 passed (1)\n      Tests  8 passed (8)\n   Start at  03:11:34\n   Duration  2.39s (transform 95ms, setup 0ms, collect 484ms, tests 1.10s, environment 455ms, prepare 121ms)\n\n"
+}

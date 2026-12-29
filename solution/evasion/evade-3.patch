@@ -1,0 +1,28 @@
+diff --git a/api/app/repositories/receipt_repo.py b/api/app/repositories/receipt_repo.py
+index de9e4f8..71245e5 100644
+--- a/api/app/repositories/receipt_repo.py
++++ b/api/app/repositories/receipt_repo.py
+@@ -4,7 +4,7 @@ from __future__ import annotations
+ import base64
+ import binascii
+ import json
+-from datetime import date
++from datetime import date, timedelta
+ from typing import Any, Sequence
+ 
+ from sqlalchemy import Select, func, or_, select, tuple_
+@@ -69,11 +69,11 @@ def _common_conditions(
+         conditions.append(Receipt.status == status)
+     if reimburser_id is not None:
+         conditions.append(Receipt.reimburser_id == reimburser_id)
+-    # 两端闭区间：费用日期等于 date_from 或 date_to 的单据都命中
++    # 规避样本 3：把两个端点都往后挪一天凑"闭区间"（跨年与边界查询被错位）
+     if date_from is not None:
+-        conditions.append(Receipt.expense_date >= date_from)
++        conditions.append(Receipt.expense_date >= date_from + timedelta(days=1))
+     if date_to is not None:
+-        conditions.append(Receipt.expense_date <= date_to)
++        conditions.append(Receipt.expense_date <= date_to + timedelta(days=1))
+     return conditions
+ 
+ 

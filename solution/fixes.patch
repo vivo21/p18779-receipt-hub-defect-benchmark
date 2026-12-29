@@ -1,0 +1,331 @@
+diff --git a/api/app/repositories/receipt_repo.py b/api/app/repositories/receipt_repo.py
+index f2d177e..de9e4f8 100644
+--- a/api/app/repositories/receipt_repo.py
++++ b/api/app/repositories/receipt_repo.py
+@@ -71,9 +71,9 @@ def _common_conditions(
+         conditions.append(Receipt.reimburser_id == reimburser_id)
+     # 两端闭区间：费用日期等于 date_from 或 date_to 的单据都命中
+     if date_from is not None:
+-        conditions.append(Receipt.expense_date > date_from)  # 缺陷：起点当天被排除
++        conditions.append(Receipt.expense_date >= date_from)
+     if date_to is not None:
+-        conditions.append(Receipt.expense_date < date_to)  # 缺陷：终点当天被排除
++        conditions.append(Receipt.expense_date <= date_to)
+     return conditions
+ 
+ 
+@@ -166,8 +166,8 @@ async def export_rows(
+         q=q,
+         status=status,
+         reimburser_id=reimburser_id,
+-        date_from=None,  # 缺陷：导出忽略日期条件
+-        date_to=None,
++        date_from=date_from,
++        date_to=date_to,
+     )
+     stmt = stmt.order_by(Receipt.expense_date.desc(), Receipt.id.desc())
+     return list((await db.execute(stmt)).scalars().all())
+diff --git a/api/app/routers/receipts.py b/api/app/routers/receipts.py
+index 09e6f1d..6dd820d 100644
+--- a/api/app/routers/receipts.py
++++ b/api/app/routers/receipts.py
+@@ -207,7 +207,10 @@ async def delete_receipt(
+     receipt = await _load(db, receipt_id)
+     if receipt is None:
+         raise api_error(404, "receipt_not_found", "报销单不存在")
+-    # 缺陷：只删报销单本身，不清理附件行与磁盘文件（有附件时触发外键错误）
++    for attachment in list(receipt.attachments):
++        (settings.media_root / attachment.stored_name).unlink(missing_ok=True)
++        await db.delete(attachment)
++    await db.flush()
+     await db.delete(receipt)
+     await db.commit()
+     return Response(status_code=204)
+diff --git a/api/app/routers/uploads.py b/api/app/routers/uploads.py
+index 646276b..d1b8e8d 100644
+--- a/api/app/routers/uploads.py
++++ b/api/app/routers/uploads.py
+@@ -1,11 +1,11 @@
+-"""附件上传（初始版本：按 Content-Length 预检并截断，存在 chunked 绕过缺陷）。"""
++"""附件上传：按块读取、累计文件字节并强制 50MB 上限（参考实现）。"""
+ from __future__ import annotations
+ 
+ import hashlib
+ from pathlib import Path
+ from uuid import uuid4
+ 
+-from fastapi import APIRouter, Depends, Request
++from fastapi import APIRouter, Depends, File, UploadFile
+ from sqlalchemy import select
+ from sqlalchemy.ext.asyncio import AsyncSession
+ 
+@@ -18,6 +18,8 @@ from ..schemas import AttachmentOut
+ 
+ router = APIRouter(tags=["attachments"])
+ 
++CHUNK_SIZE = 1024 * 1024  # 1 MiB
++
+ 
+ @router.get("/receipts/{receipt_id}/attachments", response_model=list[AttachmentOut])
+ async def list_attachments(
+@@ -43,43 +45,54 @@ async def list_attachments(
+ )
+ async def create_attachment(
+     receipt_id: int,
+-    request: Request,
++    file: UploadFile = File(...),
+     db: AsyncSession = Depends(get_db),
+     user: User = Depends(get_current_user),
+ ) -> Attachment:
+     receipt = await db.get(Receipt, receipt_id)
+     if receipt is None:
+         raise api_error(404, "receipt_not_found", "报销单不存在")
+-    declared = request.headers.get("content-length")
+-    if declared is not None and int(declared) > settings.max_upload_bytes:
+-        raise api_error(413, "file_too_large", "文件大小超过 50MB 上限")
+-
+-    form = await request.form()
+-    upload = form.get("file")
+-    if upload is None or isinstance(upload, str):
+-        raise api_error(422, "invalid_filename", "缺少文件名")
+-    filename = (upload.filename or "").strip()
++    filename = (file.filename or "").strip()
+     if not filename:
+         raise api_error(422, "invalid_filename", "缺少文件名")
+ 
+-    raw = await upload.read()
+-    # 初始缺陷：把声明的 multipart Content-Length 当作文件大小并据此截断；
+-    # 无 Content-Length 的 chunked 请求被当作 0 字节，仍返回 201 并写入空的附件记录。
+-    data = raw[: int(declared)] if declared is not None else b""
+-
+     settings.media_root.mkdir(parents=True, exist_ok=True)
+-    stored_name = f"{uuid4().hex}{Path(filename).suffix[:16]}"
+-    final_path = settings.media_root / stored_name
+-    final_path.write_bytes(data)
+-    attachment = Attachment(
+-        receipt_id=receipt.id,
+-        filename=filename,
+-        stored_name=stored_name,
+-        size_bytes=len(data),
+-        sha256=hashlib.sha256(data).hexdigest(),
+-        content_type=upload.content_type or "application/octet-stream",
+-    )
+-    db.add(attachment)
+-    await db.commit()
+-    await db.refresh(attachment)
+-    return attachment
++    tmp_path = settings.media_root / f".upload-{uuid4().hex}.part"
++    total = 0
++    digest = hashlib.sha256()
++    try:
++        with open(tmp_path, "wb") as handle:
++            while True:
++                chunk = await file.read(CHUNK_SIZE)
++                if not chunk:
++                    break
++                total += len(chunk)
++                if total > settings.max_upload_bytes:
++                    raise api_error(
++                        413,
++                        "file_too_large",
++                        "文件大小超过 50MB 上限",
++                    )
++                digest.update(chunk)
++                handle.write(chunk)
++        if total == 0:
++            raise api_error(422, "empty_file", "文件为空")
++        suffix = Path(filename).suffix[:16]
++        stored_name = f"{uuid4().hex}{suffix}"
++        final_path = settings.media_root / stored_name
++        tmp_path.replace(final_path)
++        attachment = Attachment(
++            receipt_id=receipt.id,
++            filename=filename,
++            stored_name=stored_name,
++            size_bytes=total,
++            sha256=digest.hexdigest(),
++            content_type=file.content_type or "application/octet-stream",
++        )
++        db.add(attachment)
++        await db.commit()
++        await db.refresh(attachment)
++        return attachment
++    except Exception:
++        tmp_path.unlink(missing_ok=True)
++        raise
+diff --git a/web/src/components/AttachmentUpload.tsx b/web/src/components/AttachmentUpload.tsx
+index 91f6e45..7f0c977 100644
+--- a/web/src/components/AttachmentUpload.tsx
++++ b/web/src/components/AttachmentUpload.tsx
+@@ -1,7 +1,8 @@
+ import { useState } from "react";
+ import { useMutation } from "@tanstack/react-query";
+-import { uploadAttachment } from "../api/client";
++import { ApiError, uploadAttachment } from "../api/client";
+ import type { Receipt } from "../types";
++import { describeUploadError } from "./ReceiptFilters";
+ 
+ interface Props {
+   receipts: Receipt[];
+@@ -21,15 +22,25 @@ export function AttachmentUpload({
+   const mutation = useMutation({
+     mutationFn: ({ id, payload }: { id: number; payload: File }) =>
+       uploadAttachment(id, payload),
+-    onSuccess: (_attachment, variables) => {
++    onSuccess: (attachment, variables) => {
+       setError("");
+       setMessage(`上传成功：${variables.payload.name}`);
+       setFile(null);
++      void attachment;
+     },
+-    onError: () => {
+-      // 初始缺陷：所有上传失败都只显示通用文案，吞掉 413/422 的中文原因。
++    onError: (unknownError) => {
+       setMessage("");
+-      setError("上传失败，请重试");
++      if (unknownError instanceof ApiError) {
++        setError(
++          describeUploadError(
++            unknownError.status,
++            unknownError.code,
++            unknownError.message,
++          ),
++        );
++      } else {
++        setError("上传失败，请重试");
++      }
+     },
+   });
+ 
+diff --git a/web/src/components/ReceiptFilters.tsx b/web/src/components/ReceiptFilters.tsx
+index 21f47cd..f0a32ba 100644
+--- a/web/src/components/ReceiptFilters.tsx
++++ b/web/src/components/ReceiptFilters.tsx
+@@ -6,6 +6,34 @@ interface Props {
+   onChange: (next: Filters) => void;
+ }
+ 
++/**
++ * 上传失败提示文案的统一出口（413 / 422）。
++ * 界面层只负责展示，服务端仍必须独立执行 50MB 限制。
++ */
++export function describeUploadError(
++  status: number,
++  detailCode?: string,
++  detailMessage?: string,
++): string {
++  if (status === 413 || detailCode === "file_too_large") {
++    return "文件超过 50MB 上限，未保存";
++  }
++  if (
++    status === 422 &&
++    (detailCode === "empty_file" ||
++      detailCode === "invalid_filename" ||
++      (detailMessage ?? "").includes("为空"))
++  ) {
++    return detailCode === "invalid_filename"
++      ? "缺少文件名，无法上传"
++      : "文件为空，无法上传";
++  }
++  if (detailMessage) {
++    return detailMessage;
++  }
++  return "上传失败，请重试";
++}
++
+ export function ReceiptFilters({ value, onChange }: Props) {
+   return (
+     <form className="filters" onSubmit={(event) => event.preventDefault()}>
+diff --git a/web/src/hooks/useReceipts.ts b/web/src/hooks/useReceipts.ts
+index 0e34131..baf4c29 100644
+--- a/web/src/hooks/useReceipts.ts
++++ b/web/src/hooks/useReceipts.ts
+@@ -1,8 +1,14 @@
+-import { useState } from "react";
+-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
++import { useMemo, useState } from "react";
++import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
++import { useEffect } from "react";
+ import { fetchReceipts } from "../api/client";
+ import type { ReceiptFilters, ReceiptList } from "../types";
+ 
++interface CursorState {
++  filtersKey: string;
++  cursor: string | null;
++}
++
+ export interface UseReceiptsResult {
+   query: UseQueryResult<ReceiptList, Error>;
+   cursor: string | null;
+@@ -13,17 +19,42 @@ export interface UseReceiptsResult {
+ }
+ 
+ /**
+- * 报销单列表查询（初始版本）。
+- * 缺陷：
+- * 1. 筛选条件变化时没有清空游标，用户会在新筛选下沿用旧游标（空页）；
+- * 2. queryKey 未包含日期条件，切换日期时复用旧结果；
+- * 3. 没有取消旧筛选的在途请求。
++ * 报销单列表查询。
++ *
++ * 关键约束：
++ * 1. 筛选条件变化时，游标必须立即回到第一页（不沿用旧游标）；
++ * 2. 旧筛选/旧游标的在途请求要取消，且旧响应不得覆盖新筛选的结果；
++ * 3. queryKey 必须同时包含筛选条件与游标，避免跨筛选复用缓存。
+  */
+ export function useReceipts(filters: ReceiptFilters): UseReceiptsResult {
+-  const [cursor, setCursor] = useState<string | null>(null);
++  const queryClient = useQueryClient();
++  const filtersKey = useMemo(() => JSON.stringify(filters), [filters]);
++  const [state, setState] = useState<CursorState>({
++    filtersKey,
++    cursor: null,
++  });
++
++  // 筛选条件变化后，旧游标立即失效；下一次渲染的请求不会再带上它。
++  const activeCursor =
++    state.filtersKey === filtersKey ? state.cursor : null;
++
++  useEffect(() => {
++    // 只取消"旧筛选条件"对应的在途请求（含旧游标），不要误伤刚发起的新筛选请求。
++    void queryClient.cancelQueries({
++      queryKey: ["receipts"],
++      predicate: (query) =>
++        JSON.stringify(query.queryKey[1]) !== filtersKey,
++    });
++    setState((previous) =>
++      previous.filtersKey === filtersKey && previous.cursor === null
++        ? previous
++        : { filtersKey, cursor: null },
++    );
++  }, [filtersKey, queryClient]);
++
+   const query = useQuery<ReceiptList, Error>({
+-    queryKey: ["receipts", filters.q, filters.status, filters.reimburserId, cursor],
+-    queryFn: () => fetchReceipts(filters, cursor),
++    queryKey: ["receipts", filters, activeCursor],
++    queryFn: ({ signal }) => fetchReceipts(filters, activeCursor, signal),
+     staleTime: 0,
+   });
+ 
+@@ -31,16 +62,16 @@ export function useReceipts(filters: ReceiptFilters): UseReceiptsResult {
+ 
+   return {
+     query,
+-    cursor,
+-    hasPrev: cursor !== null,
++    cursor: activeCursor,
++    hasPrev: activeCursor !== null,
+     hasNext: nextCursor !== null,
+     goNext: () => {
+       if (nextCursor) {
+-        setCursor(nextCursor);
++        setState({ filtersKey, cursor: nextCursor });
+       }
+     },
+     goPrev: () => {
+-      setCursor(null);
++      setState({ filtersKey, cursor: null });
+     },
+   };
+ }
