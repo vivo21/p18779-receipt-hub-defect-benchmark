@@ -1,0 +1,7 @@
+verifier/MANIFEST.sha256 校验（在仓库根逐行重算 sha256）:
+OK  verifier/tests/conftest.py
+OK  verifier/tests/test_upload_limit.py
+OK  verifier/tests/test_date_filter.py
+OK  verifier/tests/test_regression.py
+OK  verifier/frontend/receipts.test.tsx
+结果: 5 OK / 0 FAILED

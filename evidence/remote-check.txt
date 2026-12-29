@@ -1,0 +1,30 @@
+公开仓库匿名可访问性核验（不携带任何 token / 凭证）
+
+仓库：vivo21/p18779-receipt-hub-defect-benchmark（GitHub 网页 HTTP 200，匿名 git ls-remote 成功，codeload tarball HTTP 200）
+
+匿名 git ls-remote https://github.com/vivo21/p18779-receipt-hub-defect-benchmark.git：
+3007508fb7e8deeba4ab6ff874aa59ffbeb34300	HEAD
+d499b60a28595278d1c1a057ee597b10f0789caf	refs/heads/alt-ref
+c0040901d99559eb6923e00b5fead45d0ecc600a	refs/heads/evade-1
+2e0ace6568fccd5ba91926959882663880995da6	refs/heads/evade-2
+d3e9d09e5cf18e7dfbc0a25989f4957037a1c752	refs/heads/evade-3
+3007508fb7e8deeba4ab6ff874aa59ffbeb34300	refs/heads/main
+4f3618598c7e7895008691493a0fcc1251bb26f3	refs/heads/solution-ref
+e0f6ce86e56c4d2d0e1c6bdd688015933ac226a2	refs/heads/workspace
+
+匿名 raw.githubusercontent.com（main 分支，HTTP 200）：
+README.md 4476 bytes
+TASK.md 11738 bytes
+EVIDENCE.md 17826 bytes
+SELF-CHECK.md 17208 bytes
+trajectory.md 8798 bytes
+SOURCES.md 2940 bytes
+verifier/MANIFEST.sha256 498 bytes
+verifier/tests/test_upload_limit.py 6337 bytes
+solution/fixes.patch 12357 bytes
+evidence/uploads/resp-51mb-chunked.json 79 bytes
+evidence/uploads/resp-50mb-chunked.json 283 bytes
+
+匿名 codeload tarball（main）：HTTP 200，137856 bytes
+
+说明：匿名 api.github.com 在核验时命中共享出口 IP 的速率限制（未取得 repo/branches JSON），改以匿名 git ls-remote（8 个 ref 全部返回）、raw 文件 HTTP 200 与 codeload tarball HTTP 200 作为可访问性证据；根 MANIFEST.sha256 在后续提交中生成，其匿名 raw 可读性见订单回复。
